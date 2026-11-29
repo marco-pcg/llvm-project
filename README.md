@@ -10,6 +10,44 @@ This repository contains the source code for LLVM, a toolkit for the
 construction of highly optimized compilers, optimizers, and run-time
 environments.
 
+## ROOT fork
+
+This fork maintains LLVM and Clang patches used by
+[ROOT](https://root.cern/) and Cling. Its development branch is
+`ROOT-llvm22`, and the source of fork synchronization is
+`root-project/llvm-project`.
+
+Fork-specific work should preserve compatibility with ROOT's LLVM 22 line.
+The fork tracks matching upstream commits so that ROOT-specific patches remain
+reviewable and can be synchronized without mixing unrelated development:
+
+```sh
+git remote add upstream https://github.com/root-project/llvm-project.git
+git fetch upstream ROOT-llvm22
+git log --left-right --count upstream/ROOT-llvm22...HEAD
+```
+
+Build a minimal development configuration from the repository root:
+
+```sh
+cmake -S llvm -B build -G Ninja \
+  -DLLVM_ENABLE_PROJECTS="clang" \
+  -DLLVM_ENABLE_ASSERTIONS=ON \
+  -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --target clang llvm-config
+```
+
+Run targeted Clang Sema tests after changing Clang:
+
+```sh
+ninja -C build check-clang
+```
+
+Report fork-specific LLVM or Clang defects in this repository's
+[issue tracker](https://github.com/marco-pcg/llvm-project/issues). Report
+general LLVM defects in the
+[LLVM issue tracker](https://github.com/llvm/llvm-project/issues).
+
 The LLVM project has multiple components. The core of the project is
 itself called "LLVM". This contains all of the tools, libraries, and header
 files needed to process intermediate representations and convert them into
