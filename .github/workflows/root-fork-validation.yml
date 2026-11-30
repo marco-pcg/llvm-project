@@ -41,7 +41,7 @@ jobs:
           -DLLVM_TARGETS_TO_BUILD=Native
 
       - name: Build LLVM and Clang
-        run: cmake --build build --target llvm-config clang
+        run: cmake --build build --target llvm-config clang FileCheck
 
       - name: Run Clang Sema tests
         run: build/bin/llvm-lit -sv clang/test/Sema
