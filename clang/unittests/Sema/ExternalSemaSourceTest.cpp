@@ -38,6 +38,21 @@ public:
   bool Result;
 };
 
+// Records whether an incomplete type without external lexical storage is
+// offered to an external AST source.
+class ExternalTypeCompletionRecorder : public clang::ExternalSemaSource {
+public:
+  using ExternalSemaSource::CompleteType;
+
+  void CompleteType(TagDecl *Tag) override {
+    ++CompleteTypeCallCount;
+    SawTypeWithoutExternalLexicalStorage |= !Tag->hasExternalLexicalStorage();
+  }
+
+  int CompleteTypeCallCount = 0;
+  bool SawTypeWithoutExternalLexicalStorage = false;
+};
+
 /// Counts the number of typo-correcting diagnostics correcting from one name to
 /// another while still passing all diagnostics along a chain of consumers.
 class DiagnosticWatcher : public clang::DiagnosticConsumer {
@@ -282,6 +297,21 @@ TEST(ExternalSemaSource, TryOtherTacticsBeforeDiagnosing) {
       "template <typename T> struct S { class C { }; }; S<char>::C SCInst;",
       Args));
   ASSERT_EQ(0, Diagnoser->CallCount);
+}
+
+// CompleteType must be offered to external Sema sources for an incomplete
+// class template specialization, even when it has no external lexical storage.
+TEST(ExternalSemaSource, OffersTemplateSpecializationWithoutExternalStorage) {
+  auto Installer = std::make_unique<ExternalSemaSourceInstaller>();
+  auto Recorder = makeIntrusiveRefCnt<ExternalTypeCompletionRecorder>();
+  Installer->PushSource(Recorder);
+  std::vector<std::string> Args(1, "-std=c++11");
+  ASSERT_FALSE(clang::tooling::runToolOnCodeWithArgs(
+      std::move(Installer),
+      "template <typename T> struct External; External<int> Instance;",
+      Args));
+  ASSERT_GT(Recorder->CompleteTypeCallCount, 0);
+  ASSERT_TRUE(Recorder->SawTypeWithoutExternalLexicalStorage);
 }
 
 // The first ExternalSemaSource where MaybeDiagnoseMissingCompleteType returns
